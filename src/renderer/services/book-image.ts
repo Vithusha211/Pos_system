@@ -1,5 +1,13 @@
+import { API_BASE_URL } from "../../shared/config.js";
+
 export function bookImageUrl(imagePath: string): string {
   const normalized = imagePath.replace(/\\/g, "/");
+  if (normalized.startsWith("http://") || normalized.startsWith("https://")) {
+    return normalized;
+  }
+  if (normalized.startsWith("/uploads/")) {
+    return `${API_BASE_URL}${normalized}`;
+  }
   return `book-image://${encodeURI(normalized)}`;
 }
 

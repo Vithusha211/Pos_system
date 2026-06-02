@@ -28,6 +28,11 @@ export interface BookPosAPI {
   getBookImageDataUrl: (imagePath: string) => Promise<string | null>;
   readBookImageFile: (sourcePath: string) => Promise<string | null>;
   removeBookImage: (imagePath: string) => Promise<{ ok: boolean }>;
+  uploadBookCover: (payload: {
+    bookId: string;
+    imagePath: string;
+    token: string;
+  }) => Promise<{ ok: boolean; imagePath?: string; error?: string }>;
 }
 
 const api: BookPosAPI = {
@@ -45,6 +50,7 @@ const api: BookPosAPI = {
   getBookImageDataUrl: (imagePath) => ipcRenderer.invoke("book:getImageDataUrl", imagePath),
   readBookImageFile: (sourcePath) => ipcRenderer.invoke("book:readImageFile", sourcePath),
   removeBookImage: (imagePath) => ipcRenderer.invoke("book:removeImage", imagePath),
+  uploadBookCover: (payload) => ipcRenderer.invoke("api:uploadBookCover", payload),
 };
 
 contextBridge.exposeInMainWorld("bookPos", api);

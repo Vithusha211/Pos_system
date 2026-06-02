@@ -50,9 +50,9 @@ export async function pickBookImage(): Promise<{
   return { ok: true, filePath: result.filePaths[0] };
 }
 
-/** Store reference to the image at its original location on disk (no copy). */
+/** Copy cover into app storage so it persists and syncs reliably. */
 export function saveBookImage(
-  _bookId: string,
+  bookId: string,
   sourcePath: string
 ): { ok: boolean; imagePath?: string; error?: string } {
   try {
@@ -63,7 +63,12 @@ export function saveBookImage(
     if (!isSupportedImageFile(resolved)) {
       return { ok: false, error: "Unsupported image format. Use JPG, PNG, WebP, or GIF." };
     }
-    return { ok: true, imagePath: resolved };
+    const ext = path.extname(resolved).toLowerCase();
+    const safeId = bookId.replace(/[^a-zA-Z0-9_-]/g, "_");
+    const fileName = `${safeId}${ext}`;
+    const destPath = path.join(getBookImagesDir(), fileName);
+    fs.copyFileSync(resolved, destPath);
+    return { ok: true, imagePath: `${BOOK_IMAGES_REL_DIR}/${fileName}` };
   } catch (err) {
     return { ok: false, error: String(err) };
   }

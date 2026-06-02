@@ -1,6 +1,12 @@
 import type { SessionUser } from "../shared/types.js";
-import { loadData, getCachedData, subscribeDataChange } from "./services/data-service.js";
-import { getSession, setSession, clearSession } from "./services/session.js";
+import {
+  loadData,
+  getCachedData,
+  subscribeDataChange,
+  countLowStockBooks,
+} from "./services/data-service.js";
+import { getSession, setSession, clearSession, setToken, getToken } from "./services/session.js";
+import { apiLogin } from "./services/api-client.js";
 import { canAccess, navForRole, roleLabel } from "./services/rbac.js";
 import { renderLogin } from "./pages/login.js";
 import { renderDashboard } from "./pages/dashboard.js";
@@ -35,8 +41,8 @@ let currentUser: SessionUser | null = null;
 const appEl = document.getElementById("app")!;
 
 async function init(): Promise<void> {
-  await loadData();
   subscribeDataChange(() => {
+    refreshBooksNavBadge();
     if (!currentUser || currentPage === "pos") return;
     const content = document.getElementById("page-content");
     if (content) renderPage(content, currentUser);
@@ -44,7 +50,13 @@ async function init(): Promise<void> {
   const session = getSession();
   if (session) {
     currentUser = session;
-    renderApp();
+    try {
+      await loadData();
+      renderApp();
+    } catch {
+      clearSession();
+      renderLoginScreen();
+    }
   } else {
     renderLoginScreen();
   }
@@ -52,12 +64,19 @@ async function init(): Promise<void> {
 
 function renderLoginScreen(): void {
   renderLogin(appEl, async (username, password) => {
-    const result = await window.bookPos.login(username, password);
-    if (!result.ok || !result.user) {
-      throw new Error(result.error ?? "Login failed");
+    try {
+      const api = await apiLogin(username, password);
+      setToken(api.token);
+      setSession(api.user);
+      currentUser = api.user;
+    } catch {
+      const result = await window.bookPos.login(username, password);
+      if (!result.ok || !result.user) {
+        throw new Error(result.error ?? "Login failed. Is the API server running?");
+      }
+      setSession(result.user);
+      currentUser = result.user;
     }
-    setSession(result.user);
-    currentUser = result.user;
     currentPage = "dashboard";
     await loadData();
     renderApp();
@@ -67,12 +86,14 @@ function renderLoginScreen(): void {
 function renderApp(): void {
   if (!currentUser) return;
 
-  const nav = navForRole(currentUser.role);
-  if (!canAccess(currentUser.role, currentPage)) {
+  const pageAccess = getCachedData().settings.pageAccess;
+  const nav = navForRole(currentUser.role, pageAccess);
+  if (!canAccess(currentUser.role, currentPage, pageAccess)) {
     currentPage = nav[0]?.id ?? "dashboard";
   }
 
   const storeName = getCachedData().settings.storeName;
+  const lowStockCount = getLowStockCount();
 
   appEl.innerHTML = `
     <div class="app-shell">
@@ -82,14 +103,7 @@ function renderApp(): void {
           <span>${escapeHtml(storeName)}</span>
         </div>
         <nav id="sidebar-nav">
-          ${nav
-            .map(
-              (item) =>
-                `<button class="nav-link ${item.id === currentPage ? "active" : ""}" data-page="${item.id}">
-              <span>${item.icon}</span> ${item.label}
-            </button>`
-            )
-            .join("")}
+          ${nav.map((item) => renderNavLink(item, item.id === currentPage, lowStockCount)).join("")}
         </nav>
         <div class="sidebar-footer">
           <div class="user-badge">
@@ -111,7 +125,7 @@ function renderApp(): void {
   appEl.querySelectorAll(".nav-link").forEach((btn) => {
     btn.addEventListener("click", () => {
       const page = (btn as HTMLElement).dataset.page!;
-      if (!canAccess(currentUser!.role, page)) return;
+      if (!canAccess(currentUser!.role, page, getCachedData().settings.pageAccess)) return;
       currentPage = page;
       renderApp();
     });
@@ -123,8 +137,64 @@ function renderApp(): void {
     renderLoginScreen();
   });
 
+  refreshBooksNavBadge();
+
   const content = appEl.querySelector("#page-content") as HTMLElement;
   renderPage(content, currentUser);
+}
+
+function getLowStockCount(): number {
+  try {
+    return countLowStockBooks();
+  } catch {
+    return 0;
+  }
+}
+
+function formatLowStockBadge(count: number): string {
+  return count > 99 ? "99+" : String(count);
+}
+
+function renderNavLink(
+  item: { id: string; label: string; icon: string },
+  active: boolean,
+  lowStockCount: number
+): string {
+  const badge =
+    item.id === "books" && lowStockCount > 0
+      ? `<span class="nav-badge" data-low-stock-badge aria-label="${lowStockCount} low stock">${formatLowStockBadge(lowStockCount)}</span>`
+      : "";
+  return `<button type="button" class="nav-link ${active ? "active" : ""}" data-page="${item.id}">
+    <span class="nav-link-text"><span class="nav-link-icon" aria-hidden="true">${item.icon}</span> ${item.label}</span>
+    ${badge}
+  </button>`;
+}
+
+function refreshBooksNavBadge(): void {
+  const booksLink = document.querySelector<HTMLButtonElement>('.nav-link[data-page="books"]');
+  if (!booksLink || !currentUser) return;
+
+  const count = getLowStockCount();
+  const existing = booksLink.querySelector<HTMLElement>("[data-low-stock-badge]");
+
+  if (count <= 0) {
+    existing?.remove();
+    return;
+  }
+
+  const display = formatLowStockBadge(count);
+  if (existing) {
+    existing.textContent = display;
+    existing.setAttribute("aria-label", `${count} low stock`);
+    return;
+  }
+
+  const badge = document.createElement("span");
+  badge.className = "nav-badge";
+  badge.dataset.lowStockBadge = "";
+  badge.textContent = display;
+  badge.setAttribute("aria-label", `${count} low stock`);
+  booksLink.appendChild(badge);
 }
 
 function renderPage(container: HTMLElement, user: SessionUser): void {
@@ -173,4 +243,14 @@ function escapeHtml(s: string): string {
   return d.innerHTML;
 }
 
-init().catch(console.error);
+init().catch((err) => {
+  console.error(err);
+  appEl.innerHTML = `
+    <div class="login-screen">
+      <div class="login-card">
+        <h1>📚 Book Haven Store</h1>
+        <p class="error-msg">Failed to start: ${err instanceof Error ? err.message : String(err)}</p>
+        <p class="subtitle">Try signing in again after restarting the app.</p>
+      </div>
+    </div>`;
+});

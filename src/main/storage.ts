@@ -3,6 +3,7 @@ import * as fs from "fs";
 import * as path from "path";
 import * as crypto from "crypto";
 import type { AppData, AppSettings } from "../shared/types";
+import { DEFAULT_PAGE_ACCESS, normalizePageAccess } from "../shared/page-access";
 
 const DATA_FILE = "book-pos-data.json";
 
@@ -12,6 +13,7 @@ function defaultSettings(): AppSettings {
     taxPercent: 8,
     currency: "USD",
     lowStockDefault: 5,
+    pageAccess: { ...DEFAULT_PAGE_ACCESS },
   };
 }
 
@@ -34,6 +36,7 @@ function defaultCategories(now: string): AppData["categories"] {
     { id: "cat2", name: "Technology", description: "Programming and tech books", createdAt: now },
     { id: "cat3", name: "Non-Fiction", description: "History, science, and general non-fiction", createdAt: now },
     { id: "cat4", name: "Children", description: "Books for young readers", createdAt: now },
+    { id: "cat5", name: "comedy", description: "Humor and comedy books", createdAt: now },
   ];
 }
 
@@ -60,6 +63,12 @@ function normalizeData(data: AppData): AppData {
   for (const customer of data.customers) {
     if (customer.postalCode === undefined) customer.postalCode = "";
   }
+  if (!data.settings) {
+    data.settings = defaultSettings();
+  }
+  data.settings.pageAccess = normalizePageAccess(
+    data.settings.pageAccess ?? DEFAULT_PAGE_ACCESS
+  );
   return data;
 }
 
@@ -94,8 +103,8 @@ function seedData(): AppData {
         title: "The Great Gatsby",
         author: "F. Scott Fitzgerald",
         category: "Fiction",
-        price: 12.99,
-        quantity: 25,
+        price: 1200,
+        quantity: 37,
         isbn: "9780743273565",
         publisher: "Scribner",
         lowStockThreshold: 5,
@@ -107,8 +116,8 @@ function seedData(): AppData {
         title: "Clean Code",
         author: "Robert C. Martin",
         category: "Technology",
-        price: 39.99,
-        quantity: 8,
+        price: 3900,
+        quantity: 10,
         isbn: "9780132350884",
         publisher: "Prentice Hall",
         lowStockThreshold: 5,
@@ -120,10 +129,36 @@ function seedData(): AppData {
         title: "Sapiens",
         author: "Yuval Noah Harari",
         category: "Non-Fiction",
-        price: 18.5,
-        quantity: 3,
+        price: 1800,
+        quantity: 20,
         isbn: "9780062316097",
         publisher: "Harper",
+        lowStockThreshold: 5,
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "b4",
+        title: "Harry Potter",
+        author: "J.K. Rowling",
+        category: "Fiction",
+        price: 2500,
+        quantity: 47,
+        isbn: "978-3-16-148410-0",
+        publisher: "Penguin Books",
+        lowStockThreshold: 5,
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "b5",
+        title: "Diary of a Wimpy Kid",
+        author: "Jeff Kinney",
+        category: "comedy",
+        price: 1200,
+        quantity: 4,
+        isbn: "978-3-16-148410-1",
+        publisher: "Jeff Kinney",
         lowStockThreshold: 5,
         createdAt: now,
         updatedAt: now,

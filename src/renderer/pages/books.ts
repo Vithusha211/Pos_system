@@ -9,7 +9,7 @@ import {
   saveData,
 
   formatCurrency,
-
+  isBookLowStock,
 } from "../services/data-service.js";
 
 import {
@@ -19,6 +19,8 @@ import {
 } from "../services/book-image.js";
 
 import { notify, showConfirm } from "../utils/notify.js";
+import { getToken } from "../services/session.js";
+import { useApiBackend } from "../services/api-client.js";
 
 export function renderBooks(container: HTMLElement): void {
   let search = "";
@@ -79,7 +81,7 @@ export function renderBooks(container: HTMLElement): void {
 
               .map(
 
-                (b) => `<tr>
+                (b) => `<tr class="${isBookLowStock(b) ? "row-low-stock" : ""}">
 
               <td class="book-cover-cell">${renderBookThumb(b)}</td>
 
@@ -95,7 +97,7 @@ export function renderBooks(container: HTMLElement): void {
 
               <td>${formatCurrency(b.price, data.settings.currency)}</td>
 
-              <td>${b.quantity <= b.lowStockThreshold ? `<span class="badge badge-low">${b.quantity}</span>` : `<span class="badge badge-ok">${b.quantity}</span>`}</td>
+              <td>${isBookLowStock(b) ? `<span class="badge badge-low">${b.quantity}</span>` : `<span class="badge badge-ok">${b.quantity}</span>`}</td>
 
               <td>
 
@@ -590,6 +592,25 @@ function openBookModal(book: Book | null, onSave: () => void): void {
     }
 
     await saveData(appData);
+
+    if (entry.imagePath && useApiBackend()) {
+      const token = getToken();
+      if (token) {
+        const uploaded = await window.bookPos.uploadBookCover({
+          bookId: entry.id,
+          imagePath: entry.imagePath,
+          token,
+        });
+        if (uploaded.ok && uploaded.imagePath) {
+          entry.imagePath = uploaded.imagePath;
+          const idx = appData.books.findIndex((x) => x.id === entry.id);
+          if (idx >= 0) appData.books[idx] = { ...entry, imagePath: uploaded.imagePath };
+          await saveData(appData, { silent: true });
+        } else if (!uploaded.ok) {
+          notify.warning(uploaded.error ?? "Book saved but cover upload failed.");
+        }
+      }
+    }
 
     overlay.remove();
 

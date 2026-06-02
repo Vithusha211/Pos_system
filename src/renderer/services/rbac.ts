@@ -1,33 +1,52 @@
-import type { UserRole } from "../../shared/types";
+import type { UserRole } from "../../shared/types.js";
+import {
+  DEFAULT_PAGE_ACCESS,
+  normalizePageAccess,
+  roleCanAccessPage,
+} from "../../shared/page-access.js";
 
 export type NavItem = {
   id: string;
   label: string;
   icon: string;
-  roles: UserRole[];
 };
 
 export const NAV_ITEMS: NavItem[] = [
-  { id: "dashboard", label: "Dashboard", icon: "📊", roles: ["administrator", "cashier", "manager", "inventory"] },
-  { id: "books", label: "Books", icon: "📚", roles: ["administrator", "manager", "inventory"] },
-  { id: "categories", label: "Categories", icon: "🏷️", roles: ["administrator", "manager", "inventory"] },
-  { id: "inventory", label: "Inventory", icon: "📦", roles: ["administrator", "manager", "inventory"] },
-  { id: "pos", label: "POS / Billing", icon: "🛒", roles: ["administrator", "cashier"] },
-  { id: "customers", label: "Customers", icon: "👥", roles: ["administrator", "cashier", "manager"] },
-  { id: "suppliers", label: "Suppliers", icon: "🏭", roles: ["administrator", "inventory", "manager"] },
-  { id: "sales", label: "Sales", icon: "💰", roles: ["administrator", "cashier", "manager"] },
-  { id: "reports", label: "Reports", icon: "📈", roles: ["administrator", "manager"] },
-  { id: "users", label: "Users", icon: "🔐", roles: ["administrator"] },
-  { id: "settings", label: "Settings", icon: "⚙️", roles: ["administrator"] },
+  { id: "dashboard", label: "Dashboard", icon: "📊" },
+  { id: "books", label: "Books", icon: "📚" },
+  { id: "categories", label: "Categories", icon: "🏷️" },
+  { id: "inventory", label: "Inventory", icon: "📦" },
+  { id: "pos", label: "POS / Billing", icon: "🛒" },
+  { id: "customers", label: "Customers", icon: "👥" },
+  { id: "suppliers", label: "Suppliers", icon: "🏭" },
+  { id: "sales", label: "Sales", icon: "💰" },
+  { id: "reports", label: "Reports", icon: "📈" },
+  { id: "users", label: "Users", icon: "🔐" },
+  { id: "settings", label: "Settings", icon: "⚙️" },
 ];
 
-export function canAccess(role: UserRole, pageId: string): boolean {
-  const item = NAV_ITEMS.find((n) => n.id === pageId);
-  return item ? item.roles.includes(role) : false;
+export { normalizePageAccess, DEFAULT_PAGE_ACCESS };
+
+export function getPageAccess(
+  pageAccess?: Record<string, UserRole[]>
+): Record<string, UserRole[]> {
+  return normalizePageAccess(pageAccess);
 }
 
-export function navForRole(role: UserRole): NavItem[] {
-  return NAV_ITEMS.filter((n) => n.roles.includes(role));
+export function canAccess(
+  role: UserRole,
+  pageId: string,
+  pageAccess?: Record<string, UserRole[]>
+): boolean {
+  return roleCanAccessPage(role, pageId, getPageAccess(pageAccess));
+}
+
+export function navForRole(
+  role: UserRole,
+  pageAccess?: Record<string, UserRole[]>
+): NavItem[] {
+  const access = getPageAccess(pageAccess);
+  return NAV_ITEMS.filter((n) => roleCanAccessPage(role, n.id, access));
 }
 
 export function roleLabel(role: UserRole): string {

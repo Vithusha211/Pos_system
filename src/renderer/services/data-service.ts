@@ -1,4 +1,5 @@
-import type { AppData, CartItem } from "../../shared/types";
+import type { AppData, Book, CartItem } from "../../shared/types";
+import { apiFetch, useApiBackend } from "./api-client.js";
 
 let cache: AppData | null = null;
 const dataChangeListeners = new Set<() => void>();
@@ -13,6 +14,10 @@ function notifyDataChange(): void {
 }
 
 export async function loadData(): Promise<AppData> {
+  if (useApiBackend()) {
+    cache = await apiFetch<AppData>("/api/data");
+    return cache;
+  }
   cache = await window.bookPos.getData();
   return cache;
 }
@@ -22,14 +27,35 @@ export function getCachedData(): AppData {
   return cache;
 }
 
+export function isBookLowStock(book: Pick<Book, "quantity" | "lowStockThreshold">): boolean {
+  return book.quantity <= book.lowStockThreshold;
+}
+
+export function getLowStockBooks(): Book[] {
+  return getCachedData().books.filter(isBookLowStock);
+}
+
+export function countLowStockBooks(): number {
+  return getLowStockBooks().length;
+}
+
 export async function saveData(
   data?: AppData,
   options?: { silent?: boolean }
 ): Promise<void> {
   const payload = data ?? cache;
   if (!payload) throw new Error("Nothing to save");
-  cache = payload;
-  await window.bookPos.setData(payload);
+
+  if (useApiBackend()) {
+    cache = await apiFetch<AppData>("/api/data", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+  } else {
+    cache = payload;
+    await window.bookPos.setData(payload);
+  }
+
   if (!options?.silent) notifyDataChange();
 }
 

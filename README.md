@@ -14,6 +14,7 @@ Desktop bookstore POS and inventory app built with **Electron** and **TypeScript
 - **Sales** — Transaction history, refunds (restores stock)
 - **Reports** — Sales, inventory, profit estimate, best sellers
 - **Users & Settings** — Employee accounts, tax rate, backup/restore
+- **Configurable page access** — Administrators use ON/OFF toggles in Settings to control which roles can open each page
 
 ## Demo accounts
 
@@ -56,6 +57,45 @@ Data file location: shown under **Settings** (Electron `userData` folder, `book-
 - Local JSON persistence via main-process file I/O (IPC)
 - Session stored in `sessionStorage` (login only)
 
-## Later: database
+## MongoDB backend API
 
-When you are ready to add a database, replace the `LocalDataStore` in `src/main/storage.ts` with your DB layer; the renderer already uses `getData` / `setData` IPC APIs.
+A REST API with MongoDB lives in the `server/` folder. It mirrors the same data models as the desktop app.
+
+### Setup
+
+1. Install and start [MongoDB](https://www.mongodb.com/try/download/community) locally (default: `mongodb://127.0.0.1:27017`).
+2. Configure the API:
+
+```bash
+cd server
+copy .env.example .env
+npm install
+npm run dev
+```
+
+From the project root you can also run `npm run server:install` and `npm run server:dev`.
+
+The API listens on **http://localhost:3001** by default. On first start it seeds demo users if the database is empty.
+
+### Demo accounts (API)
+
+Same as the desktop app: `admin` / `admin123`, `cashier` / `cashier123`, etc.
+
+### Main endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/health` | Health check |
+| POST | `/api/auth/login` | Login → `{ token, user }` |
+| GET | `/api/data` | Full `AppData` snapshot (Bearer token) |
+| PUT | `/api/data` | Replace all data (admin only) |
+| GET/POST/PUT/DELETE | `/api/books`, `/api/users`, … | Per-entity CRUD |
+| POST | `/api/sales` | Create sale (deducts stock) |
+| POST | `/api/sales/:id/refund` | Refund and restore stock |
+| GET/PATCH | `/api/settings` | Store settings |
+
+Send `Authorization: Bearer <token>` on protected routes.
+
+### Connect the Electron app
+
+The desktop app still uses local JSON by default. To use MongoDB, point `data-service.ts` (or IPC handlers) at `http://localhost:3001/api` instead of `window.bookPos.getData()` / `setData()`.

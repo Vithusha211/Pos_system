@@ -108,6 +108,8 @@ export interface AppSettings {
   taxPercent: number;
   currency: string;
   lowStockDefault: number;
+  /** Which roles can open each app page (admin always retains Settings & Users). */
+  pageAccess?: Record<string, UserRole[]>;
 }
 
 export type StorageKey = keyof Omit<AppData, "meta">;

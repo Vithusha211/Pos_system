@@ -9,7 +9,13 @@
     "start": "npm run build && electron .",
     "electron:install": "node scripts/install-electron.js",
     "dev": "tsc -w & electron .",
-    "pack": "npm run build && electron-builder --dir"
+    "pack": "npm run build && electron-builder --dir",
+    "server:install": "npm install --prefix server",
+    "server:dev": "npm run dev --prefix server",
+    "server:build": "npm run build --prefix server",
+    "server:start": "npm run start --prefix server",
+    "server:seed": "npm run seed --prefix server",
+    "server:sync-books": "npm run sync-books --prefix server"
   },
   "author": "",
   "license": "MIT",

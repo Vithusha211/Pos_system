@@ -2,13 +2,14 @@ import {
   getCachedData,
   saveData,
   formatCurrency,
+  isBookLowStock,
 } from "../services/data-service.js";
 import { notify } from "../utils/notify.js";
 
 export function renderInventory(container: HTMLElement): void {
   function draw(): void {
     const data = getCachedData();
-    const lowStock = data.books.filter((b) => b.quantity <= b.lowStockThreshold);
+    const lowStock = data.books.filter(isBookLowStock);
 
     container.innerHTML = `
       <div class="stats-grid">
@@ -38,8 +39,8 @@ export function renderInventory(container: HTMLElement): void {
           <tbody>
             ${data.books
               .map((b) => {
-                const low = b.quantity <= b.lowStockThreshold;
-                return `<tr>
+                const low = isBookLowStock(b);
+                return `<tr class="${low ? "row-low-stock" : ""}">
                   <td>${escapeHtml(b.title)}</td>
                   <td>${escapeHtml(b.isbn)}</td>
                   <td>${formatCurrency(b.price, data.settings.currency)}</td>

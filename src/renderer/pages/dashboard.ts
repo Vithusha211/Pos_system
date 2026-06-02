@@ -4,6 +4,7 @@ import {
   formatDate,
   getCachedData,
   isToday,
+  isBookLowStock,
 } from "../services/data-service.js";
 import {
   getLast7DaysRevenue,
@@ -20,7 +21,7 @@ export function renderDashboard(container: HTMLElement, user: SessionUser): void
   const todaySales = sales.filter((s) => s.status === "completed" && isToday(s.createdAt));
   const todayRevenue = todaySales.reduce((sum, s) => sum + s.total, 0);
   const totalStock = books.reduce((sum, b) => sum + b.quantity, 0);
-  const lowStock = books.filter((b) => b.quantity <= b.lowStockThreshold);
+  const lowStock = books.filter(isBookLowStock);
   const monthStart = new Date();
   monthStart.setDate(1);
   monthStart.setHours(0, 0, 0, 0);
@@ -104,7 +105,7 @@ export function renderDashboard(container: HTMLElement, user: SessionUser): void
         ${lowStock
           .map(
             (b) =>
-              `<tr><td>${escapeHtml(b.title)}</td><td>${escapeHtml(b.isbn)}</td><td><span class="badge badge-low">${b.quantity}</span></td><td>${b.lowStockThreshold}</td></tr>`
+              `<tr class="row-low-stock"><td>${escapeHtml(b.title)}</td><td>${escapeHtml(b.isbn)}</td><td><span class="badge badge-low">${b.quantity}</span></td><td>${b.lowStockThreshold}</td></tr>`
           )
           .join("")}
       </tbody></table>`

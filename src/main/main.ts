@@ -11,6 +11,7 @@ import {
   saveBookImage,
 } from "./book-images";
 import type { AppData, SessionUser } from "../shared/types";
+import { uploadBookCoverToApi } from "./api-upload";
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -235,3 +236,9 @@ ipcMain.handle("book:getImageDataUrl", (_e, imagePath: string) => getBookImageDa
 ipcMain.handle("book:readImageFile", (_e, sourcePath: string) => readImageFileDataUrl(sourcePath));
 
 ipcMain.handle("book:removeImage", (_e, imagePath: string) => removeBookImage(imagePath));
+
+ipcMain.handle(
+  "api:uploadBookCover",
+  (_e, payload: { bookId: string; imagePath: string; token: string }) =>
+    uploadBookCoverToApi(payload.bookId, payload.imagePath, payload.token)
+);
